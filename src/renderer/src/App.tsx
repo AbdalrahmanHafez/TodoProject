@@ -213,6 +213,7 @@ function App(): JSX.Element {
 
   const [stateData, dispatch] = useReducer(stateReducer, state)
   const [isLoading, setIsLoading] = useState(true)
+  const [overlayMode, setOverlayMode] = useState(false)
 
   // UI
   const taskAddInput = useRef<HTMLInputElement>(null)
@@ -233,6 +234,18 @@ function App(): JSX.Element {
     }
 
     loadSavedState()
+  }, [])
+
+  // Toggle overlaymode
+  useEffect(() => {
+    const onverlayListener = 'overlay-change'
+    electron.ipcRenderer.on(onverlayListener, (_event, data) => {
+      setOverlayMode(data)
+    })
+
+    return () => {
+      electron.ipcRenderer.removeAllListeners(onverlayListener)
+    }
   }, [])
 
   const taskCountAdd = (idx: number) => {
@@ -372,6 +385,7 @@ function App(): JSX.Element {
       <h1>Finish Time</h1>
       <p>{tasksFinishTime[tasksFinishTime.length - 1]}</p>
 
+      {overlayMode && <div className="bg-red-400">OVERLAY</div>}
       <button
         onClick={() => {
           readState().then((res) => console.log(res))

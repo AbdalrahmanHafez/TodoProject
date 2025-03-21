@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, globalShortcut } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -16,6 +16,9 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false
     }
+
+    // titleBarStyle: 'hidden'
+    // frame: false
   })
 
   mainWindow.on('ready-to-show', () => {
@@ -34,6 +37,8 @@ function createWindow(): void {
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
+
+  mainWindow.webContents.openDevTools()
 }
 
 // This method will be called when Electron has finished
@@ -48,9 +53,26 @@ app.whenReady().then(() => {
   // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
+
+    // Overlay mode
+    let overlayMode = false
+    globalShortcut.register('CommandOrControl+t', () => {
+      console.log('CTRL+T is pressed')
+
+      overlayMode = !overlayMode
+      window.webContents.send('overlay-change', overlayMode)
+
+      if (overlayMode) {
+        window.setAlwaysOnTop(true, 'screen-saver', 1)
+        // window.setWindowButtonVisibility(false) MACONLY
+        // window.setMenuBarVisibility(false) the menu bar is not the window bar
+
+        // window.setIgnoreMouseEvents(true, { forward: true })
+      }
+    })
   })
 
-  // IPC test
+  // IPC
   ipcMain.on('ping', () => console.log('pong'))
   ipcMain.handle('writeState', (_event, data) => writeState(data))
   ipcMain.handle('readState', () => readState())
