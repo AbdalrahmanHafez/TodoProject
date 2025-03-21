@@ -15,10 +15,10 @@ function createWindow(): void {
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false
-    }
+    },
 
     // titleBarStyle: 'hidden'
-    // frame: false
+    frame: false
   })
 
   mainWindow.on('ready-to-show', () => {
@@ -47,6 +47,8 @@ function createWindow(): void {
 app.whenReady().then(() => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
+
+  optimizer.registerFramelessWindowIpc()
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
