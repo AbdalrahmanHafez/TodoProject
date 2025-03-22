@@ -1,14 +1,20 @@
-import { app, shell, BrowserWindow, ipcMain, globalShortcut } from 'electron'
+import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { readState, writeState } from './utils'
+import electronLocalshortcut from 'electron-localshortcut'
+
+const WINDOW_MAIN_WIDTH = 900
+const WINDOW_MAIN_HEIGT = 670
+const WINDOW_OVRLY_WIDTH = 300
+const WINDOW_OVRLY_HEIGT = 200
 
 function createWindow(): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
+    width: WINDOW_MAIN_WIDTH,
+    height: WINDOW_MAIN_HEIGT,
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
@@ -58,19 +64,23 @@ app.whenReady().then(() => {
 
     // Overlay mode
     let overlayMode = false
-    globalShortcut.register('CommandOrControl+t', () => {
+    electronLocalshortcut.register(window, 'Ctrl+T', () => {
       console.log('CTRL+T is pressed')
 
       overlayMode = !overlayMode
       window.webContents.send('overlay-change', overlayMode)
 
-      if (overlayMode) {
-        window.setAlwaysOnTop(true, 'screen-saver', 1)
-        // window.setWindowButtonVisibility(false) MACONLY
-        // window.setMenuBarVisibility(false) the menu bar is not the window bar
+      window.setAlwaysOnTop(overlayMode, 'screen-saver', 1)
 
-        // window.setIgnoreMouseEvents(true, { forward: true })
-      }
+      // resize the window
+      if (overlayMode) window.setBounds({ width: WINDOW_OVRLY_WIDTH, height: WINDOW_OVRLY_HEIGT })
+      else window.setBounds({ width: WINDOW_MAIN_WIDTH, height: WINDOW_MAIN_HEIGT })
+
+      window.setResizable(!overlayMode)
+
+      // window.setWindowButtonVisibility(false) MACONLY
+      // window.setMenuBarVisibility(false) the menu bar is not the window bar
+      // window.setIgnoreMouseEvents(true, { forward: true })
     })
   })
 
