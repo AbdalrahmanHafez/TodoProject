@@ -1,14 +1,476 @@
+// import { useState } from "react";
+// import reactLogo from "./assets/react.svg";
+// import viteLogo from "/vite.svg";
+
+import { Divider } from './components/Divider'
+import { useEffect, useReducer, useRef, useState } from 'react'
+import Button from './components/Button'
+import Input from './components/Input'
+import ReorderableList from './components/ReorderableList'
 import TopBar from './components/TopBar'
-import CoreApp from './CoreApp'
 
 const electron = window.electron
 
+const writeState = (state: State) => {
+  return electron.ipcRenderer.invoke('writeState', state)
+}
+
+const readState = () => {
+  return electron.ipcRenderer.invoke('readState', null)
+}
+
+const settings = {
+  pomo_unit_time: 28
+}
+
+type Task = {
+  text: string
+  count: number
+}
+
+type TaskDone = Task & {
+  doneAt: number
+}
+
+const Tasks: Task[] = [
+  { text: 'study AI', count: 1 },
+  { text: 'study React', count: 2 }
+]
+
+enum clock_status {
+  counting = 'Counting',
+  stopped = 'Stopped'
+}
+
+type State = {
+  clock: {
+    status: clock_status
+    delayed_now: number
+  }
+  tasks: Task[]
+  tasks_done: TaskDone[]
+}
+
+const state: State = {
+  clock: { status: clock_status.stopped, delayed_now: Date.now() },
+  tasks: Tasks,
+  tasks_done: []
+}
+
+type ReducerAction =
+  | { type: 'init_state'; state: State }
+  | { type: 'clock_tick' }
+  | { type: 'clock_toggle_play_pause' }
+  | { type: 'task_count_add'; idx: number }
+  | { type: 'task_count_dec'; idx: number }
+  | { type: 'task_add'; text: string }
+  | { type: 'done_current_task' }
+  | { type: 'reorder_tasks'; newTasksOrdered: Task[] }
+  | { type: 'reset_current_task_time' }
+
+const stateReducer = (state: State, action: ReducerAction) => {
+  console.log('State reducer', action)
+
+  let newState
+
+  switch (action.type) {
+    case 'init_state': {
+      return action.state
+    }
+
+    case 'clock_tick': {
+      const new_state = {
+        ...state,
+        clock: { ...state.clock },
+        tasks: state.tasks.map((t) => ({ ...t }))
+        // tasks_done: state.tasks_done.map((t) => ({ ...t })),
+      }
+
+      const new_delayed_now = Date.now()
+      // update  delayed now
+      new_state.clock.delayed_now = new_delayed_now
+
+      // Update current task
+      if (state.clock.status === clock_status.counting && state.tasks[0]) {
+        new_state.tasks[0].count -=
+          (new_delayed_now - state.clock.delayed_now) / (settings.pomo_unit_time * 60 * 1000)
+
+        // if (new_state.tasks[0].count <= 0) {
+        // new_state.tasks_done.push(new_state.tasks.shift());
+        // }
+      }
+
+      return new_state
+    }
+
+    case 'clock_toggle_play_pause': {
+      if (state.clock.status === clock_status.stopped)
+        newState = {
+          ...state,
+          clock: {
+            ...state.clock,
+            status: clock_status.counting
+          }
+        }
+      else if (state.clock.status === clock_status.counting)
+        newState = {
+          ...state,
+          clock: {
+            ...state.clock,
+            status: clock_status.stopped
+          }
+        }
+      else throw new Error('Unhandled clock status')
+      break
+    }
+
+    case 'task_count_add': {
+      newState = {
+        ...state,
+        tasks: state.tasks.map((task, idx) =>
+          action.idx === idx
+            ? {
+                ...task,
+                count: task.count + 1
+              }
+            : task
+        )
+      }
+
+      break
+    }
+
+    case 'task_count_dec': {
+      newState = { ...state, tasks: [...state.tasks] }
+      newState.tasks[action.idx] = { ...state.tasks[action.idx] }
+
+      newState.tasks[action.idx].count -= 1
+
+      if (newState.tasks[action.idx].count <= 0) {
+        // remove task
+        newState.tasks.splice(action.idx, 1)
+
+        // pause clock
+        newState.clock = {
+          ...state.clock,
+          status: clock_status.stopped
+        }
+      }
+      break
+    }
+
+    case 'task_add': {
+      newState = {
+        ...state,
+        tasks: [...state.tasks, { text: action.text, count: 1 }]
+      }
+      break
+    }
+
+    case 'done_current_task': {
+      if (state.tasks.length === 0) return state
+      newState = {
+        ...state,
+        tasks: [...state.tasks],
+        tasks_done: [...state.tasks_done]
+      }
+      newState.tasks_done.push({
+        ...(newState.tasks.shift() as Task),
+        doneAt: Date.now()
+      })
+      break
+    }
+
+    case 'reorder_tasks': {
+      newState = {
+        ...state,
+        tasks: action.newTasksOrdered
+      }
+      break
+    }
+
+    case 'reset_current_task_time': {
+      newState = {
+        ...state,
+        tasks: [
+          { ...state.tasks[0], count: Math.ceil(state.tasks[0].count) },
+          ...state.tasks.slice(1)
+        ]
+      }
+      break
+    }
+
+    default:
+      throw new Error('Unhandled action type ' + (action as ReducerAction).type)
+      return state
+  }
+
+  if (
+    [
+      'clock_toggle_play_pause',
+      'task_count_add',
+      'task_count_dec',
+      'task_add',
+      'done_current_task',
+      'reorder_tasks',
+      'reset_current_task_time'
+    ].includes(action.type)
+  ) {
+    console.log('Writing state')
+    writeState(newState)
+  }
+
+  return newState
+}
+
 function App(): JSX.Element {
+  console.log('RENDER')
+
+  const [stateData, dispatch] = useReducer(stateReducer, state)
+  const [isLoading, setIsLoading] = useState(true)
+  const [overlayMode, setOverlayMode] = useState(false)
+
+  // UI
+  const taskAddInput = useRef<HTMLInputElement>(null)
+
+  // Load saved state
+  useEffect(() => {
+    const loadSavedState = async () => {
+      try {
+        const savedState = await readState()
+        console.log('Read state', savedState)
+
+        if (savedState) dispatch({ type: 'init_state', state: savedState })
+      } catch (error) {
+        console.error('Failed to load state:', error)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    loadSavedState()
+  }, [])
+
+  // Toggle overlaymode
+  useEffect(() => {
+    const onverlayListener = 'overlay-change'
+    electron.ipcRenderer.on(onverlayListener, (_event, data) => {
+      setOverlayMode(data)
+    })
+
+    return () => {
+      electron.ipcRenderer.removeAllListeners(onverlayListener)
+    }
+  }, [])
+
+  const taskCountAdd = (idx: number) => {
+    dispatch({ type: 'task_count_add', idx })
+  }
+
+  const taskCountDec = (idx: number) => {
+    dispatch({ type: 'task_count_dec', idx })
+  }
+
+  const taskAdd = () => {
+    if (!taskAddInput.current || !taskAddInput.current?.value) return
+
+    dispatch({ type: 'task_add', text: taskAddInput.current.value })
+  }
+
+  useEffect(() => {
+    // Delayed Now
+    console.log('UseEffect Setting delayed now interval')
+    const interval = setInterval(() => {
+      dispatch({ type: 'clock_tick' })
+    }, 1000)
+
+    return () => clearInterval(interval)
+  }, [])
+
+  const btnClockStartPause = () => {
+    dispatch({ type: 'clock_toggle_play_pause' })
+  }
+
+  const btnDoneClick = () => {
+    dispatch({ type: 'done_current_task' })
+  }
+
+  const tasksFinishTime = (() => {
+    const startTimes: number[] = []
+    let count_sum = 0
+    stateData.tasks.forEach((t) => {
+      count_sum += t.count
+      startTimes.push(count_sum)
+    })
+
+    return startTimes.map((t) =>
+      new Date(Date.now() + t * settings.pomo_unit_time * 60 * 1000).toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      })
+    )
+  })()
+
+  const tasksDoneFinishTime = stateData.tasks_done.map((t) =>
+    new Date(t.doneAt).toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    })
+  )
+
+  const tasksDoneDeltaExpected = stateData.tasks_done.map((t) => {
+    const delta = t.count * settings.pomo_unit_time
+    return `${delta > 0 ? '+' : ''}${delta.toFixed(0)}`
+  })
+
+  const taskCurrentRemainingTime = (() => {
+    const t = stateData.tasks[0]
+    if (!t) return '00:00'
+
+    let a = t.count % 1
+    if (a < 0) a = Math.abs(t.count)
+    if (t.count % 1 === 0) a = 1
+
+    const remMilies = a * settings.pomo_unit_time * 60 * 1000
+    // console.log("rem sec", remMilies / 1000);
+
+    // new Date(1800000).toISOString().substr(11, 8);
+
+    const date = new Date(remMilies)
+    // const hours = date.getUTCHours();
+    // const minutes = date.getUTCMinutes();
+    // const seconds = date.getUTCSeconds();
+    // return [hours, minutes, seconds].join(":");
+    return date.toISOString().substr(14, 5)
+  })()
+
+  if (isLoading) return <p>Loading...</p>
+
+  const isClockRunning = stateData.clock.status === clock_status.counting
+
+  const totalRemainingTime = (() => {
+    const totalCount = stateData.tasks.reduce((p, c) => p + c.count, 0)
+    const dateObj = new Date(totalCount * settings.pomo_unit_time * 60 * 1000).toISOString()
+    return {
+      h: dateObj.substr(11, 2),
+      m: dateObj.substr(14, 2),
+      s: dateObj.substr(17, 2)
+    }
+  })()
+  // RENDER
+
+  // Overlay mode
+  if (overlayMode) {
+    return (
+      <div
+        className="bg-[#B94A48] h-screen flex flex-col items-center justify-center flex-1"
+        style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
+      >
+        <div className="ml-2 self-start text-slate-100">{stateData.tasks[0].text}</div>
+        <div className="text-white text-7xl font-light mb-1 tracking-wider font-mono">
+          {taskCurrentRemainingTime}
+        </div>
+        <div
+          className="flex w-full mt-auto"
+          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+        >
+          <button
+            onClick={btnClockStartPause}
+            className="bg-[#A94442] text-white flex-1 px-8 py-1 hover:bg-[#913C3A] transition-colors"
+          >
+            {isClockRunning ? 'PAUSE' : 'RESUME'}
+          </button>
+          <button
+            onClick={btnDoneClick}
+            className="bg-[#A94442] text-white flex-1 px-8 py-1 hover:bg-[#913C3A] transition-colors"
+          >
+            DONE
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div>
+    <>
       <TopBar />
-      <CoreApp />
-    </div>
+      <div
+        className={
+          'flex flex-col gap-2 p-2 text-center relative ' +
+          (isClockRunning ? 'bg-[rgb(169,68,66)]' : 'bg-slate-800')
+        }
+      >
+        <button
+          className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center text-white/20 hover:bg-white/10 rounded-full transition-colors"
+          onClick={() => {
+            dispatch({ type: 'reset_current_task_time' })
+          }}
+        >
+          ↺
+        </button>
+        <div className="flex items-center justify-center text-white text-7xl font-normal tracking-wider">
+          <h1>{taskCurrentRemainingTime}</h1>
+        </div>
+
+        <div className="text-slate-100">{stateData.tasks[0].text}</div>
+
+        <Button onClick={btnClockStartPause}>{isClockRunning ? 'Pause' : 'Resume'}</Button>
+        <Button onClick={btnDoneClick}>Done early</Button>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Divider
+          text={`TODO ${stateData.tasks.reduce((p, c) => p + c.count, 0).toFixed(1)} / ${totalRemainingTime.h == '00' ? '' : totalRemainingTime.h + ' h'} ${totalRemainingTime.m} m`}
+        />
+
+        <div className="flex gap-2 px-3">
+          <Input ref={taskAddInput} className="w-full" placeholder="Do something cool"></Input>
+          <Button onClick={taskAdd}>Add</Button>
+        </div>
+        <ReorderableList
+          items={stateData.tasks}
+          onReorder={(newOrder: Task[]) => {
+            console.log('New order', newOrder)
+            dispatch({ type: 'reorder_tasks', newTasksOrdered: newOrder })
+          }}
+          renderItem={(task, index, { onMouseDown }) => (
+            <div
+              className=" flex items-center p-2 pl-10 border border-gray-100 my-1 cursor-move"
+              onMouseDown={onMouseDown}
+              style={{
+                userSelect: 'none'
+              }}
+            >
+              <p className="text-lg font-medium">{task.text}</p>
+              <div className="flex ml-auto gap-2 items-center">
+                <p>{tasksFinishTime[index]}</p>
+                <p>{task.count.toFixed(1)}</p>
+                <Button onClick={() => taskCountAdd(index)}>+</Button>
+                <Button onClick={() => taskCountDec(index)}>-</Button>
+              </div>
+            </div>
+          )}
+        />
+        <div className="ml-auto pr-5 text-sm flex gap-1">
+          <h1>Finish Time</h1>
+          <p>{tasksFinishTime[tasksFinishTime.length - 1]}</p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Divider text="DONE" />
+          {stateData.tasks_done.map((task, idx) => (
+            <div key={idx} className="px-5 flex">
+              <p>{task.text}</p>
+              <div className="ml-auto flex gap-1">
+                <p>{tasksDoneFinishTime[idx]}</p>
+                <p>{tasksDoneDeltaExpected[idx]}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
   )
 }
 

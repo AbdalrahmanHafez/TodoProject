@@ -7,8 +7,8 @@ import electronLocalshortcut from 'electron-localshortcut'
 
 const WINDOW_MAIN_WIDTH = 540
 const WINDOW_MAIN_HEIGT = 670
-const WINDOW_OVRLY_WIDTH = 300
-const WINDOW_OVRLY_HEIGT = 200
+const WINDOW_OVRLY_WIDTH = 250
+const WINDOW_OVRLY_HEIGT = 130
 
 function createWindow(): void {
   // Create the browser window.
