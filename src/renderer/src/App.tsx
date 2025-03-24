@@ -67,6 +67,7 @@ type ReducerAction =
   | { type: 'done_current_task' }
   | { type: 'reorder_tasks'; newTasksOrdered: Task[] }
   | { type: 'reset_current_task_time' }
+  | { type: 'clear_all_tasks' }
 
 const stateReducer = (state: State, action: ReducerAction) => {
   console.log('State reducer', action)
@@ -190,6 +191,7 @@ const stateReducer = (state: State, action: ReducerAction) => {
     }
 
     case 'reset_current_task_time': {
+      if (state.tasks.length === 0) return state
       newState = {
         ...state,
         tasks: [
@@ -198,6 +200,10 @@ const stateReducer = (state: State, action: ReducerAction) => {
         ]
       }
       break
+    }
+
+    case 'clear_all_tasks': {
+      return { ...state, tasks: [], tasks_done: [] }
     }
 
     default:
@@ -213,7 +219,8 @@ const stateReducer = (state: State, action: ReducerAction) => {
       'task_add',
       'done_current_task',
       'reorder_tasks',
-      'reset_current_task_time'
+      'reset_current_task_time',
+      'clear_all_tasks'
     ].includes(action.type)
   ) {
     console.log('Writing state')
@@ -368,7 +375,7 @@ function App(): JSX.Element {
         className="bg-[#B94A48] h-screen flex flex-col items-center justify-center flex-1"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       >
-        <div className="ml-2 self-start text-slate-100">{stateData.tasks[0].text}</div>
+        <div className="ml-2 self-start text-slate-100">{stateData.tasks[0]?.text}</div>
         <div className="text-white text-7xl font-light mb-1 tracking-wider font-mono">
           {taskCurrentRemainingTime}
         </div>
@@ -414,7 +421,7 @@ function App(): JSX.Element {
           <h1>{taskCurrentRemainingTime}</h1>
         </div>
 
-        <div className="text-slate-100">{stateData.tasks[0].text}</div>
+        <div className="text-slate-100">{stateData.tasks[0]?.text}</div>
 
         <Button onClick={btnClockStartPause}>{isClockRunning ? 'Pause' : 'Resume'}</Button>
         <Button onClick={btnDoneClick}>Done early</Button>
@@ -468,6 +475,10 @@ function App(): JSX.Element {
               </div>
             </div>
           ))}
+        </div>
+
+        <div className="flex justify-end pr-2">
+          <Button onClick={() => dispatch({ type: 'clear_all_tasks' })}>Clear all</Button>
         </div>
       </div>
     </>
