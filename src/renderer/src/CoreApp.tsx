@@ -19,7 +19,7 @@ const readState = () => {
 }
 
 const settings = {
-  pomo_unit_time: 30
+  pomo_unit_time: 28
 }
 
 type Task = {
@@ -369,10 +369,18 @@ function App(): JSX.Element {
     <>
       <div
         className={
-          'flex flex-col gap-2 p-2 text-center ' +
+          'flex flex-col gap-2 p-2 text-center relative ' +
           (isClockRunning ? 'bg-[rgb(169,68,66)]' : 'bg-slate-800')
         }
       >
+        <button
+          className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center text-white/20 hover:bg-white/10 rounded-full transition-colors"
+          onClick={() => {
+            dispatch({ type: 'reset_current_task_time' })
+          }}
+        >
+          ↺
+        </button>
         <div className="flex items-center justify-center text-white text-7xl font-normal tracking-wider">
           <h1>{taskCurrentRemainingTime}</h1>
         </div>
@@ -381,13 +389,6 @@ function App(): JSX.Element {
 
         <Button onClick={clockStartPause}>{isClockRunning ? 'Pause' : 'Start'}</Button>
         <Button onClick={btnDoneClick}>Done early</Button>
-        <Button
-          onClick={() => {
-            dispatch({ type: 'reset_current_task_time' })
-          }}
-        >
-          Reset current time
-        </Button>
       </div>
 
       <div className="flex flex-col gap-2">
