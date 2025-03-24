@@ -2,6 +2,7 @@
 // import reactLogo from "./assets/react.svg";
 // import viteLogo from "/vite.svg";
 
+import { Divider } from './components/Divider'
 import { useEffect, useReducer, useRef, useState } from 'react'
 import Button from './components/Button'
 import Input from './components/Input'
@@ -64,6 +65,7 @@ type ReducerAction =
   | { type: 'task_add'; text: string }
   | { type: 'done_current_task' }
   | { type: 'reorder_tasks'; newTasksOrdered: Task[] }
+  | { type: 'reset_current_task_time' }
 
 const stateReducer = (state: State, action: ReducerAction) => {
   console.log('State reducer', action)
@@ -186,6 +188,17 @@ const stateReducer = (state: State, action: ReducerAction) => {
       break
     }
 
+    case 'reset_current_task_time': {
+      newState = {
+        ...state,
+        tasks: [
+          { ...state.tasks[0], count: Math.ceil(state.tasks[0].count) },
+          ...state.tasks.slice(1)
+        ]
+      }
+      break
+    }
+
     default:
       throw new Error('Unhandled action type ' + (action as ReducerAction).type)
       return state
@@ -198,7 +211,8 @@ const stateReducer = (state: State, action: ReducerAction) => {
       'task_count_dec',
       'task_add',
       'done_current_task',
-      'reorder_tasks'
+      'reorder_tasks',
+      'reset_current_task_time'
     ].includes(action.type)
   ) {
     console.log('Writing state')
@@ -339,34 +353,52 @@ function App(): JSX.Element {
     return <div className="bg-red-400">{taskCurrentRemainingTime}</div>
   }
 
+  const totalRemainingTime = (() => {
+    const totalCount = stateData.tasks.reduce((p, c) => p + c.count, 0)
+    const dateObj = new Date(totalCount * settings.pomo_unit_time * 60 * 1000).toISOString()
+    return {
+      h: dateObj.substr(11, 2),
+      m: dateObj.substr(14, 2),
+      s: dateObj.substr(17, 2)
+    }
+  })()
+
+  const isClockRunning = stateData.clock.status === clock_status.counting
+
   return (
     <>
-      <div className="flex flex-col gap-2 bg-[rgb(169,68,66)] p-2 text-center">
+      <div
+        className={
+          'flex flex-col gap-2 p-2 text-center ' +
+          (isClockRunning ? 'bg-[rgb(169,68,66)]' : 'bg-slate-800')
+        }
+      >
         <div className="flex items-center justify-center text-white text-7xl font-normal tracking-wider">
           <h1>{taskCurrentRemainingTime}</h1>
         </div>
 
         <div className="text-slate-100">{stateData.tasks[0].text}</div>
 
-        <Button onClick={clockStartPause}>
-          {stateData.clock.status === clock_status.counting ? 'Pause' : 'Start'}
-        </Button>
+        <Button onClick={clockStartPause}>{isClockRunning ? 'Pause' : 'Start'}</Button>
         <Button onClick={btnDoneClick}>Done early</Button>
+        <Button
+          onClick={() => {
+            dispatch({ type: 'reset_current_task_time' })
+          }}
+        >
+          Reset current time
+        </Button>
       </div>
 
       <div className="flex flex-col gap-2">
-        {/* // TODO: show hours minutes seconds total*/}
-        <p className="mx-auto">
-          TODO {stateData.tasks.reduce((p, c) => p + c.count, -2).toFixed(1)} /{' '}
-          {(stateData.tasks.reduce((p, c) => p + c.count, -2) * settings.pomo_unit_time).toFixed(0)}
-          {' m'}
-        </p>
+        <Divider
+          text={`TODO ${stateData.tasks.reduce((p, c) => p + c.count, 0).toFixed(1)} / ${totalRemainingTime.h == '00' ? '' : totalRemainingTime.h + ' h'} ${totalRemainingTime.m} m`}
+        />
 
         <div className="flex gap-2 px-3">
           <Input ref={taskAddInput} className="w-full" placeholder="Do something cool"></Input>
           <Button onClick={taskAdd}>Add</Button>
         </div>
-
         <ReorderableList
           items={stateData.tasks}
           onReorder={(newOrder: Task[]) => {
@@ -391,19 +423,19 @@ function App(): JSX.Element {
             </div>
           )}
         />
-
         <div className="ml-auto pr-5 text-sm flex gap-1">
           <h1>Finish Time</h1>
           <p>{tasksFinishTime[tasksFinishTime.length - 1]}</p>
         </div>
-
         <div className="flex flex-col gap-2">
-          <h1 className="text-center">DONE</h1>
+          <Divider text="DONE" />
           {stateData.tasks_done.map((task, idx) => (
-            <div key={idx} className="flex gap-5">
+            <div key={idx} className="px-5 flex">
               <p>{task.text}</p>
-              <p>{tasksDoneFinishTime[idx]}</p>
-              <p>{tasksDoneDeltaExpected[idx]}</p>
+              <div className="ml-auto flex gap-1">
+                <p>{tasksDoneFinishTime[idx]}</p>
+                <p>{tasksDoneDeltaExpected[idx]}</p>
+              </div>
             </div>
           ))}
         </div>

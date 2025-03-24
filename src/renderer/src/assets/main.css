@@ -1,8 +1,12 @@
 @import "tailwindcss";
 
+:root{
+  --bg-color: #313131;
+}
+
 html{
   overflow: hidden;
-  background-color: #313131;
+  background-color: var(--bg-color);
   color: #ccc;
 }
 
