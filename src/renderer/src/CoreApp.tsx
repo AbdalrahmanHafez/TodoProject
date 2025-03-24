@@ -332,67 +332,82 @@ function App(): JSX.Element {
   })()
 
   // RENDER
-
   if (isLoading) return <p>Loading...</p>
+
+  // Overlay mode
+  if (overlayMode) {
+    return <div className="bg-red-400">{taskCurrentRemainingTime}</div>
+  }
 
   return (
     <>
-      <p>Pomodors {stateData.tasks.reduce((p, c) => p + c.count, 0).toFixed(1)}</p>
-
-      <h1>{taskCurrentRemainingTime}</h1>
-
-      <Button onClick={clockStartPause}>Start/Pause</Button>
-
-      <Button onClick={btnDoneClick}>Done early</Button>
-
-      <Input ref={taskAddInput} placeholder="Do something cool"></Input>
-      <Button onClick={taskAdd}>Add</Button>
-
-      <ReorderableList
-        items={stateData.tasks}
-        onReorder={(newOrder: Task[]) => {
-          console.log('New order', newOrder)
-          dispatch({ type: 'reorder_tasks', newTasksOrdered: newOrder })
-        }}
-        renderItem={(task, index, { onMouseDown }) => (
-          <div
-            className=" flex items-center gap-2 p-2 border border-gray-200 my-1 bg-slate-100 cursor-move"
-            onMouseDown={onMouseDown}
-            style={{
-              userSelect: 'none'
-            }}
-          >
-            <p>{task.text}</p>
-            <p>{task.count.toFixed(1)}</p>
-            <p>{tasksFinishTime[index]}</p>
-            <Button onClick={() => taskCountAdd(index)}>+</Button>
-            <Button onClick={() => taskCountDec(index)}>-</Button>
-          </div>
-        )}
-      />
-
-      <br />
-      <h1>Tasks Done</h1>
-      {stateData.tasks_done.map((task, idx) => (
-        <div key={idx} className="flex gap-5">
-          <p>{task.text}</p>
-          <p>{tasksDoneFinishTime[idx]}</p>
-          <p>{tasksDoneDeltaExpected[idx]}</p>
+      <div className="flex flex-col gap-2 bg-[rgb(169,68,66)] p-2 text-center">
+        <div className="flex items-center justify-center text-white text-7xl font-normal tracking-wider">
+          <h1>{taskCurrentRemainingTime}</h1>
         </div>
-      ))}
 
-      <br />
-      <h1>Finish Time</h1>
-      <p>{tasksFinishTime[tasksFinishTime.length - 1]}</p>
+        <div className="text-slate-100">{stateData.tasks[0].text}</div>
 
-      {overlayMode && <div className="bg-red-400">OVERLAY</div>}
-      <button
-        onClick={() => {
-          readState().then((res) => console.log(res))
-        }}
-      >
-        ACTION
-      </button>
+        <Button onClick={clockStartPause}>
+          {stateData.clock.status === clock_status.counting ? 'Pause' : 'Start'}
+        </Button>
+        <Button onClick={btnDoneClick}>Done early</Button>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {/* // TODO: show hours minutes seconds total*/}
+        <p className="mx-auto">
+          TODO {stateData.tasks.reduce((p, c) => p + c.count, -2).toFixed(1)} /{' '}
+          {(stateData.tasks.reduce((p, c) => p + c.count, -2) * settings.pomo_unit_time).toFixed(0)}
+          {' m'}
+        </p>
+
+        <div className="flex gap-2 px-3">
+          <Input ref={taskAddInput} className="w-full" placeholder="Do something cool"></Input>
+          <Button onClick={taskAdd}>Add</Button>
+        </div>
+
+        <ReorderableList
+          items={stateData.tasks}
+          onReorder={(newOrder: Task[]) => {
+            console.log('New order', newOrder)
+            dispatch({ type: 'reorder_tasks', newTasksOrdered: newOrder })
+          }}
+          renderItem={(task, index, { onMouseDown }) => (
+            <div
+              className=" flex items-center p-2 pl-10 border border-gray-100 my-1 cursor-move"
+              onMouseDown={onMouseDown}
+              style={{
+                userSelect: 'none'
+              }}
+            >
+              <p className="text-lg font-medium">{task.text}</p>
+              <div className="flex ml-auto gap-2 items-center">
+                <p>{tasksFinishTime[index]}</p>
+                <p>{task.count.toFixed(1)}</p>
+                <Button onClick={() => taskCountAdd(index)}>+</Button>
+                <Button onClick={() => taskCountDec(index)}>-</Button>
+              </div>
+            </div>
+          )}
+        />
+
+        <div className="ml-auto pr-5 text-sm flex gap-1">
+          <h1>Finish Time</h1>
+          <p>{tasksFinishTime[tasksFinishTime.length - 1]}</p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <h1 className="text-center">DONE</h1>
+          {stateData.tasks_done.map((task, idx) => (
+            <div key={idx} className="flex gap-5">
+              <p>{task.text}</p>
+              <p>{tasksDoneFinishTime[idx]}</p>
+              <p>{tasksDoneDeltaExpected[idx]}</p>
+            </div>
+          ))}
+        </div>
+      </div>
     </>
   )
 }

@@ -5,7 +5,7 @@ import icon from '../../resources/icon.png?asset'
 import { readState, writeState } from './utils'
 import electronLocalshortcut from 'electron-localshortcut'
 
-const WINDOW_MAIN_WIDTH = 900
+const WINDOW_MAIN_WIDTH = 540
 const WINDOW_MAIN_HEIGT = 670
 const WINDOW_OVRLY_WIDTH = 300
 const WINDOW_OVRLY_HEIGT = 200
