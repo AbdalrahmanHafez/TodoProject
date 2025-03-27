@@ -2,6 +2,9 @@
 
 :root{
   --bg-color: #313131;
+  --timer-overtime: #dd0808;
+  --timer-counting: #a94442;
+  --timer-paused: #1d293d;
 }
 
 html{
@@ -28,3 +31,4 @@ html{
   height: 0px;
   padding: 0px
 }
+

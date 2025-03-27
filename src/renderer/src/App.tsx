@@ -398,13 +398,22 @@ function App(): JSX.Element {
     setTimeModalSelectedTaskIndex(index)
     setIsTimeModalOpen(true)
   }
+
+  // Replace getTimerBackgroundColor function with getTimerClass
+  const getTimerBackgroundClass = () => {
+    if (!stateData.tasks[0]) return 'bg-(--timer-paused)'
+    if (stateData.tasks[0].count < 0) return 'bg-(--timer-overtime)'
+    if (isClockRunning) return 'bg-(--timer-counting)'
+    return 'bg-(--timer-paused)'
+  }
+
   // RENDER
 
   // Overlay mode
   if (overlayMode) {
     return (
       <div
-        className="bg-[#B94A48] h-screen flex flex-col items-center justify-center flex-1"
+        className={`h-screen flex flex-col items-center justify-center flex-1 ${getTimerBackgroundClass()}`}
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       >
         <div className="ml-2 self-start text-slate-100">{stateData.tasks[0]?.text}</div>
@@ -435,12 +444,7 @@ function App(): JSX.Element {
   return (
     <>
       <TopBar />
-      <div
-        className={
-          'flex flex-col gap-2 p-2 text-center relative ' +
-          (isClockRunning ? 'bg-[rgb(169,68,66)]' : 'bg-slate-800')
-        }
-      >
+      <div className={`flex flex-col gap-2 p-2 text-center relative ${getTimerBackgroundClass()}`}>
         <button
           className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center text-white/20 hover:bg-white/10 rounded-full transition-colors"
           onClick={() => {
