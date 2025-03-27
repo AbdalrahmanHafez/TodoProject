@@ -442,9 +442,11 @@ function App(): JSX.Element {
   }
 
   return (
-    <>
+    <div className="h-screen flex flex-col overflow-hidden">
       <TopBar />
-      <div className={`flex flex-col gap-2 p-2 text-center relative ${getTimerBackgroundClass()}`}>
+      <div
+        className={`flex flex-col gap-2 p-2 text-center relative ${getTimerBackgroundClass()} shrink-0`}
+      >
         <button
           className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center text-white/20 hover:bg-white/10 rounded-full transition-colors"
           onClick={() => {
@@ -463,64 +465,66 @@ function App(): JSX.Element {
         <Button onClick={btnDoneClick}>Done early</Button>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Divider
-          text={`TODO ${stateData.tasks.reduce((p, c) => p + c.count, 0).toFixed(1)} / ${totalRemainingTime.h == '00' ? '' : totalRemainingTime.h + ' h'} ${totalRemainingTime.m} m`}
-        />
-
-        <div className="flex gap-2 px-3">
-          <Input ref={taskAddInput} className="w-full" placeholder="Do something cool"></Input>
-          <Button onClick={taskAdd}>Add</Button>
-        </div>
-        <ReorderableList
-          items={stateData.tasks}
-          onReorder={(newOrder: Task[]) => {
-            console.log('New order', newOrder)
-            dispatch({ type: 'reorder_tasks', newTasksOrdered: newOrder })
-          }}
-          renderItem={(task, index, { onMouseDown }) => (
-            <div
-              className="flex items-center p-2 pl-10 border border-gray-100 my-1 cursor-move"
-              onMouseDown={onMouseDown}
-              style={{
-                userSelect: 'none'
-              }}
-            >
-              <p className="text-lg font-medium">{task.text}</p>
-              <div className="flex ml-auto gap-2 items-center">
-                <p>{tasksFinishTime[index]}</p>
-                <p>{task.count.toFixed(1)}</p>
-                <button
-                  onClick={() => btnSetTaskMinutes(index)}
-                  className="p-1 hover:bg-gray-200 rounded"
-                >
-                  🕒
-                </button>
-                <Button onClick={() => taskCountAdd(index)}>+</Button>
-                <Button onClick={() => taskCountDec(index)}>-</Button>
-              </div>
-            </div>
-          )}
-        />
-        <div className="ml-auto pr-5 text-sm flex gap-1">
-          <h1>Finish Time</h1>
-          <p>{tasksFinishTime[tasksFinishTime.length - 1]}</p>
-        </div>
+      <div className="overflow-y-auto">
         <div className="flex flex-col gap-2">
-          <Divider text="DONE" />
-          {stateData.tasks_done.map((task, idx) => (
-            <div key={idx} className="px-5 flex">
-              <p>{task.text}</p>
-              <div className="ml-auto flex gap-1">
-                <p>{tasksDoneFinishTime[idx]}</p>
-                <p>{tasksDoneDeltaExpected[idx]}</p>
-              </div>
-            </div>
-          ))}
-        </div>
+          <Divider
+            text={`TODO ${stateData.tasks.reduce((p, c) => p + c.count, 0).toFixed(1)} / ${totalRemainingTime.h == '00' ? '' : totalRemainingTime.h + ' h'} ${totalRemainingTime.m} m`}
+          />
 
-        <div className="flex justify-end pr-2">
-          <Button onClick={() => dispatch({ type: 'clear_all_tasks' })}>Clear all</Button>
+          <div className="flex gap-2 px-3">
+            <Input ref={taskAddInput} className="w-full" placeholder="Do something cool"></Input>
+            <Button onClick={taskAdd}>Add</Button>
+          </div>
+          <ReorderableList
+            items={stateData.tasks}
+            onReorder={(newOrder: Task[]) => {
+              console.log('New order', newOrder)
+              dispatch({ type: 'reorder_tasks', newTasksOrdered: newOrder })
+            }}
+            renderItem={(task, index, { onMouseDown }) => (
+              <div
+                className="flex items-center p-2 pl-10 border border-gray-100 my-1 cursor-move"
+                onMouseDown={onMouseDown}
+                style={{
+                  userSelect: 'none'
+                }}
+              >
+                <p className="text-lg font-medium">{task.text}</p>
+                <div className="flex ml-auto gap-2 items-center">
+                  <p>{tasksFinishTime[index]}</p>
+                  <p>{task.count.toFixed(1)}</p>
+                  <button
+                    onClick={() => btnSetTaskMinutes(index)}
+                    className="p-1 hover:bg-gray-200 rounded"
+                  >
+                    🕒
+                  </button>
+                  <Button onClick={() => taskCountAdd(index)}>+</Button>
+                  <Button onClick={() => taskCountDec(index)}>-</Button>
+                </div>
+              </div>
+            )}
+          />
+          <div className="ml-auto pr-5 text-sm flex gap-1">
+            <h1>Finish Time</h1>
+            <p>{tasksFinishTime[tasksFinishTime.length - 1]}</p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Divider text="DONE" />
+            {stateData.tasks_done.map((task, idx) => (
+              <div key={idx} className="px-5 flex">
+                <p>{task.text}</p>
+                <div className="ml-auto flex gap-1">
+                  <p>{tasksDoneFinishTime[idx]}</p>
+                  <p>{tasksDoneDeltaExpected[idx]}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex justify-end p-2">
+            <Button onClick={() => dispatch({ type: 'clear_all_tasks' })}>Clear all</Button>
+          </div>
         </div>
       </div>
 
@@ -540,7 +544,7 @@ function App(): JSX.Element {
           }
         }}
       />
-    </>
+    </div>
   )
 }
 
