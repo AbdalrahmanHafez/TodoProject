@@ -21,7 +21,7 @@ const readState = () => {
 }
 
 const settings = {
-  pomo_unit_time: 28
+  pomo_unit_time: 0.5
 }
 
 type Task = {
@@ -325,13 +325,20 @@ function App(): JSX.Element {
   const tasksFinishTime = (() => {
     const startTimes: number[] = []
     let count_sum = 0
+    let startTime = Date.now()
+
+    // we're overtime
+    if (stateData.tasks[0] && stateData.tasks[0].count < 0) {
+      startTime += -1 * stateData.tasks[0].count * settings.pomo_unit_time * 60 * 1000
+    }
+
     stateData.tasks.forEach((t) => {
       count_sum += t.count
       startTimes.push(count_sum)
     })
 
     return startTimes.map((t) =>
-      new Date(Date.now() + t * settings.pomo_unit_time * 60 * 1000).toLocaleTimeString('en-US', {
+      new Date(startTime + t * settings.pomo_unit_time * 60 * 1000).toLocaleTimeString('en-US', {
         hour: 'numeric',
         minute: '2-digit',
         hour12: true
