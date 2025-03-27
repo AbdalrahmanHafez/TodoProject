@@ -21,7 +21,7 @@ const readState = () => {
 }
 
 const settings = {
-  pomo_unit_time: 0.5
+  pomo_unit_time: 28
 }
 
 type Task = {
@@ -465,7 +465,14 @@ function App(): JSX.Element {
         <Button onClick={btnDoneClick}>Done early</Button>
       </div>
 
-      <div className="overflow-y-auto">
+      <div
+        className="overflow-y-auto scrollbar-hide"
+        style={
+          {
+            scrollbarWidth: 'none'
+          } as React.CSSProperties
+        }
+      >
         <div className="flex flex-col gap-2">
           <Divider
             text={`TODO ${stateData.tasks.reduce((p, c) => p + c.count, 0).toFixed(1)} / ${totalRemainingTime.h == '00' ? '' : totalRemainingTime.h + ' h'} ${totalRemainingTime.m} m`}
