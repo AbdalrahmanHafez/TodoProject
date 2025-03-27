@@ -8,6 +8,7 @@ import Button from './components/Button'
 import Input from './components/Input'
 import ReorderableList from './components/ReorderableList'
 import TopBar from './components/TopBar'
+import TimeInputModal from './components/TimeInputModal'
 
 const electron = window.electron
 
@@ -68,6 +69,7 @@ type ReducerAction =
   | { type: 'reorder_tasks'; newTasksOrdered: Task[] }
   | { type: 'reset_current_task_time' }
   | { type: 'clear_all_tasks' }
+  | { type: 'set_task_minutes'; idx: number; minutes: number }
 
 const stateReducer = (state: State, action: ReducerAction) => {
   console.log('State reducer', action)
@@ -206,6 +208,21 @@ const stateReducer = (state: State, action: ReducerAction) => {
       return { ...state, tasks: [], tasks_done: [] }
     }
 
+    case 'set_task_minutes': {
+      newState = {
+        ...state,
+        tasks: state.tasks.map((task, idx) =>
+          action.idx === idx
+            ? {
+                ...task,
+                count: action.minutes / settings.pomo_unit_time
+              }
+            : task
+        )
+      }
+      break
+    }
+
     default:
       throw new Error('Unhandled action type ' + (action as ReducerAction).type)
       return state
@@ -220,7 +237,8 @@ const stateReducer = (state: State, action: ReducerAction) => {
       'done_current_task',
       'reorder_tasks',
       'reset_current_task_time',
-      'clear_all_tasks'
+      'clear_all_tasks',
+      'set_task_minutes'
     ].includes(action.type)
   ) {
     console.log('Writing state')
@@ -236,6 +254,8 @@ function App(): JSX.Element {
   const [stateData, dispatch] = useReducer(stateReducer, state)
   const [isLoading, setIsLoading] = useState(true)
   const [overlayMode, setOverlayMode] = useState(false)
+  const [isTimeModalOpen, setIsTimeModalOpen] = useState(false)
+  const [TimeModalSelectedTaskIndex, setTimeModalSelectedTaskIndex] = useState<number | null>(null)
 
   // UI
   const taskAddInput = useRef<HTMLInputElement>(null)
@@ -366,6 +386,11 @@ function App(): JSX.Element {
       s: dateObj.substr(17, 2)
     }
   })()
+
+  const btnSetTaskMinutes = (index: number) => {
+    setTimeModalSelectedTaskIndex(index)
+    setIsTimeModalOpen(true)
+  }
   // RENDER
 
   // Overlay mode
@@ -444,7 +469,7 @@ function App(): JSX.Element {
           }}
           renderItem={(task, index, { onMouseDown }) => (
             <div
-              className=" flex items-center p-2 pl-10 border border-gray-100 my-1 cursor-move"
+              className="flex items-center p-2 pl-10 border border-gray-100 my-1 cursor-move"
               onMouseDown={onMouseDown}
               style={{
                 userSelect: 'none'
@@ -454,6 +479,12 @@ function App(): JSX.Element {
               <div className="flex ml-auto gap-2 items-center">
                 <p>{tasksFinishTime[index]}</p>
                 <p>{task.count.toFixed(1)}</p>
+                <button
+                  onClick={() => btnSetTaskMinutes(index)}
+                  className="p-1 hover:bg-gray-200 rounded"
+                >
+                  🕒
+                </button>
                 <Button onClick={() => taskCountAdd(index)}>+</Button>
                 <Button onClick={() => taskCountDec(index)}>-</Button>
               </div>
@@ -481,6 +512,23 @@ function App(): JSX.Element {
           <Button onClick={() => dispatch({ type: 'clear_all_tasks' })}>Clear all</Button>
         </div>
       </div>
+
+      <TimeInputModal
+        isOpen={isTimeModalOpen}
+        onClose={() => {
+          setIsTimeModalOpen(false)
+          setTimeModalSelectedTaskIndex(null)
+        }}
+        onSubmit={(minutes) => {
+          if (TimeModalSelectedTaskIndex !== null) {
+            dispatch({
+              type: 'set_task_minutes',
+              idx: TimeModalSelectedTaskIndex,
+              minutes
+            })
+          }
+        }}
+      />
     </>
   )
 }
