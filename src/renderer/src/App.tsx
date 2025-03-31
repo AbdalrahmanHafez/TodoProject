@@ -21,7 +21,10 @@ const readState = () => {
 }
 
 const settings = {
-  pomo_unit_time: 28
+  pomo_unit_time: 30,
+  break_time: 5,
+  break_long_time: 10,
+  break_long_pomodoros: 4
 }
 
 type Task = {
@@ -50,12 +53,16 @@ type State = {
   }
   tasks: Task[]
   tasks_done: TaskDone[]
+  break_timer: number // in minutes
+  pomodoros_done: number // completed units of pomodoros
 }
 
 const state: State = {
   clock: { status: clock_status.stopped, delayed_now: Date.now() },
   tasks: Tasks,
-  tasks_done: []
+  tasks_done: [],
+  break_timer: 0,
+  pomodoros_done: 0
 }
 
 type ReducerAction =
@@ -65,7 +72,7 @@ type ReducerAction =
   | { type: 'task_count_add'; idx: number }
   | { type: 'task_count_dec'; idx: number }
   | { type: 'task_add'; text: string }
-  | { type: 'done_current_task' }
+  | { type: 'done_button_press' }
   | { type: 'reorder_tasks'; newTasksOrdered: Task[] }
   | { type: 'reset_current_task_time' }
   | { type: 'clear_all_tasks' }
@@ -75,6 +82,8 @@ const stateReducer = (state: State, action: ReducerAction) => {
   console.log('State reducer', action)
 
   let newState
+
+  const isBreakMode = state.break_timer > 0
 
   switch (action.type) {
     case 'init_state': {
@@ -86,23 +95,30 @@ const stateReducer = (state: State, action: ReducerAction) => {
         ...state,
         clock: { ...state.clock },
         tasks: state.tasks.map((t) => ({ ...t }))
-        // tasks_done: state.tasks_done.map((t) => ({ ...t })),
       }
 
       const new_delayed_now = Date.now()
       // update  delayed now
       new_state.clock.delayed_now = new_delayed_now
 
-      // Update current task
-      if (state.clock.status === clock_status.counting && state.tasks[0]) {
-        new_state.tasks[0].count -=
-          (new_delayed_now - state.clock.delayed_now) / (settings.pomo_unit_time * 60 * 1000)
+      if (state.clock.status === clock_status.counting) {
+        if (isBreakMode)
+          new_state.break_timer -= (new_delayed_now - state.clock.delayed_now) / (1 * 60 * 1000)
+        else if (state.tasks[0]) {
+          // Update current task count
+          new_state.tasks[0].count -=
+            (new_delayed_now - state.clock.delayed_now) / (settings.pomo_unit_time * 60 * 1000)
 
-        // if (new_state.tasks[0].count <= 0) {
-        // new_state.tasks_done.push(new_state.tasks.shift());
-        // }
+          // Should break?
+          const fullUnits = Math.ceil(state.tasks[0].count) - Math.ceil(new_state.tasks[0].count)
+          if (fullUnits > 0) {
+            new_state.pomodoros_done += fullUnits
+            const isLongBreak = new_state.pomodoros_done % settings.break_long_pomodoros === 0
+
+            new_state.break_timer = isLongBreak ? settings.break_long_time : settings.break_time
+          }
+        }
       }
-
       return new_state
     }
 
@@ -170,17 +186,20 @@ const stateReducer = (state: State, action: ReducerAction) => {
       break
     }
 
-    case 'done_current_task': {
-      if (state.tasks.length === 0) return state
+    case 'done_button_press': {
       newState = {
         ...state,
         tasks: [...state.tasks],
-        tasks_done: [...state.tasks_done]
+        tasks_done: [...state.tasks_done],
+        break_timer: 0
       }
-      newState.tasks_done.push({
-        ...(newState.tasks.shift() as Task),
-        doneAt: Date.now()
-      })
+
+      if (!isBreakMode && state.tasks.length !== 0)
+        newState.tasks_done.push({
+          ...(newState.tasks.shift() as Task),
+          doneAt: Date.now()
+        })
+
       break
     }
 
@@ -193,7 +212,7 @@ const stateReducer = (state: State, action: ReducerAction) => {
     }
 
     case 'reset_current_task_time': {
-      if (state.tasks.length === 0) return state
+      if (isBreakMode || state.tasks.length === 0) return state
       newState = {
         ...state,
         tasks: [
@@ -205,7 +224,8 @@ const stateReducer = (state: State, action: ReducerAction) => {
     }
 
     case 'clear_all_tasks': {
-      return { ...state, tasks: [], tasks_done: [] }
+      newState = { ...state, tasks: [], tasks_done: [], break_timer: 0, pomodoros_done: 0 }
+      break
     }
 
     case 'set_task_minutes': {
@@ -234,7 +254,7 @@ const stateReducer = (state: State, action: ReducerAction) => {
       'task_count_add',
       'task_count_dec',
       'task_add',
-      'done_current_task',
+      'done_button_press',
       'reorder_tasks',
       'reset_current_task_time',
       'clear_all_tasks',
@@ -319,12 +339,12 @@ function App(): JSX.Element {
   }
 
   const btnDoneClick = () => {
-    dispatch({ type: 'done_current_task' })
+    dispatch({ type: 'done_button_press' })
   }
 
   const tasksFinishTime = (() => {
-    const startTimes: number[] = []
-    let count_sum = 0
+    const finishTimes: number[] = []
+    let sum_milisec = 0
     let startTime = Date.now()
 
     // we're overtime
@@ -332,13 +352,18 @@ function App(): JSX.Element {
       startTime += -1 * stateData.tasks[0].count * settings.pomo_unit_time * 60 * 1000
     }
 
-    stateData.tasks.forEach((t) => {
-      count_sum += t.count
-      startTimes.push(count_sum)
+    stateData.tasks.forEach((t, i) => {
+      sum_milisec += t.count * settings.pomo_unit_time * 60 * 1000
+      finishTimes.push(sum_milisec)
+
+      const breaks = Math.ceil(t.count)
+      if ((i + 1) % settings.break_long_pomodoros === 0) {
+        sum_milisec += settings.break_long_time * 60 * 1000
+      } else sum_milisec += breaks * settings.break_time * 60 * 1000
     })
 
-    return startTimes.map((t) =>
-      new Date(startTime + t * settings.pomo_unit_time * 60 * 1000).toLocaleTimeString('en-US', {
+    return finishTimes.map((t) =>
+      new Date(startTime + t).toLocaleTimeString('en-US', {
         hour: 'numeric',
         minute: '2-digit',
         hour12: true
@@ -359,7 +384,11 @@ function App(): JSX.Element {
     return `${delta > 0 ? '+' : ''}${delta.toFixed(0)}`
   })
 
-  const taskCurrentRemainingTime = (() => {
+  const isBreak = stateData.break_timer > 0
+
+  const currentRemainingTime = (() => {
+    if (isBreak) return new Date(stateData.break_timer * 60 * 1000).toISOString().substr(14, 5)
+
     const t = stateData.tasks[0]
     if (!t) return '00:00'
 
@@ -401,6 +430,7 @@ function App(): JSX.Element {
 
   // Replace getTimerBackgroundColor function with getTimerClass
   const getTimerBackgroundClass = () => {
+    if (isBreak) return 'bg-(--timer-break)'
     if (!stateData.tasks[0]) return 'bg-(--timer-paused)'
     if (stateData.tasks[0].count < 0) return 'bg-(--timer-overtime)'
     if (isClockRunning) return 'bg-(--timer-counting)'
@@ -418,7 +448,7 @@ function App(): JSX.Element {
       >
         <div className="ml-2 self-start text-slate-100">{stateData.tasks[0]?.text}</div>
         <div className="text-white text-7xl font-light mb-1 tracking-wider font-mono">
-          {taskCurrentRemainingTime}
+          {currentRemainingTime}
         </div>
         <div
           className="flex w-full mt-auto"
@@ -426,13 +456,13 @@ function App(): JSX.Element {
         >
           <button
             onClick={btnClockStartPause}
-            className="bg-[#A94442] text-white flex-1 px-8 py-1 hover:bg-[#913C3A] transition-colors"
+            className="cursor-pointer text-white flex-1 px-8 py-1 hover:bg-[#66666656] transition-colors"
           >
             {isClockRunning ? 'PAUSE' : 'RESUME'}
           </button>
           <button
             onClick={btnDoneClick}
-            className="bg-[#A94442] text-white flex-1 px-8 py-1 hover:bg-[#913C3A] transition-colors"
+            className="cursor-pointer text-white flex-1 px-8 py-1 hover:bg-[#66666656] transition-colors"
           >
             DONE
           </button>
@@ -456,13 +486,13 @@ function App(): JSX.Element {
           ↺
         </button>
         <div className="flex items-center justify-center text-white text-7xl font-normal tracking-wider">
-          <h1>{taskCurrentRemainingTime}</h1>
+          <h1>{currentRemainingTime}</h1>
         </div>
 
         <div className="text-slate-100">{stateData.tasks[0]?.text}</div>
 
         <Button onClick={btnClockStartPause}>{isClockRunning ? 'Pause' : 'Resume'}</Button>
-        <Button onClick={btnDoneClick}>Done early</Button>
+        <Button onClick={btnDoneClick}>Done</Button>
       </div>
 
       <div
