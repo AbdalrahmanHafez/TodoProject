@@ -330,7 +330,7 @@ function App(): JSX.Element {
     console.log('UseEffect Setting delayed now interval')
     const interval = setInterval(() => {
       dispatch({ type: 'clock_tick' })
-    }, 1000)
+    }, 900)
 
     return () => clearInterval(interval)
   }, [])
@@ -366,13 +366,7 @@ function App(): JSX.Element {
     return finishTimes.map((t) => startTime + t)
   })()
 
-  const tasksDoneFinishTime = stateData.tasks_done.map((t) =>
-    new Date(t.doneAt).toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true
-    })
-  )
+  const tasksDoneFinishTime = stateData.tasks_done.map((t) => miliesToTimeHM(t.doneAt))
 
   const tasksDoneDeltaExpected = stateData.tasks_done.map((t) => {
     const delta = t.count * settings.pomo_unit_time
@@ -396,12 +390,8 @@ function App(): JSX.Element {
 
     // new Date(1800000).toISOString().substr(11, 8);
 
-    const date = new Date(remMilies)
-    // const hours = date.getUTCHours();
-    // const minutes = date.getUTCMinutes();
-    // const seconds = date.getUTCSeconds();
-    // return [hours, minutes, seconds].join(":");
-    return date.toISOString().substr(14, 5)
+    const d = miliesToHMS(remMilies)
+    return [d.m, d.s].join(':')
   })()
 
   if (isLoading) return <p>Loading...</p>
@@ -531,12 +521,9 @@ function App(): JSX.Element {
               </div>
             )}
           />
-          <div className="ml-auto pr-5 text-sm flex gap-1">
-            <h1>Finish Time</h1>
-            <p>{tasksFinishTime[tasksFinishTime.length - 1]}</p>
-          </div>
+
           <div className="flex flex-col gap-2">
-            <Divider text="DONE" />
+            <Divider text={`DONE ${stateData.pomodoros_done}`} />
             {stateData.tasks_done.map((task, idx) => (
               <div key={idx} className="px-5 flex">
                 <p>{task.text}</p>
