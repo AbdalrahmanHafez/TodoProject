@@ -6,19 +6,25 @@ export function miliesToTimeHM(m: number): string {
   })
 }
 
-export function miliesToHMS(m: number) {
-  const dateObj = new Date(m).toISOString()
+export function miliesToHMS(milies: number) {
+  // const dateObj = new Date(milies).toISOString()
+  const date = new Date(milies)
 
-  // const date = new Date(remMilies)
-  // const hours = date.getUTCHours();
-  // const minutes = date.getUTCMinutes();
-  // const seconds = date.getUTCSeconds();
+  const h = date.getUTCHours()
+  const m = date.getUTCMinutes()
+  const s = date.getUTCSeconds()
   // return [hours, minutes, seconds].join(":");
   // return date.toISOString().substr(14, 5)
 
   return {
-    h: dateObj.substr(11, 2),
-    m: dateObj.substr(14, 2),
-    s: dateObj.substr(17, 2)
+    h,
+    m,
+    s
   }
+
+  // return {
+  // h: dateObj.substr(11, 2),
+  // m: dateObj.substr(14, 2),
+  // s: dateObj.substr(17, 2)
+  // }
 }

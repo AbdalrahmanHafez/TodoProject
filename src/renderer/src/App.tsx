@@ -22,8 +22,8 @@ const readState = () => {
 }
 
 const settings = {
-  pomo_unit_time: 0.5,
-  break_time: 0.25,
+  pomo_unit_time: 5,
+  break_time: 1,
   break_long_time: 10,
   break_long_pomodoros: 4
 }
@@ -31,6 +31,7 @@ const settings = {
 type Task = {
   text: string
   count: number
+  totalCount: number
 }
 
 type TaskDone = Task & {
@@ -38,8 +39,8 @@ type TaskDone = Task & {
 }
 
 const Tasks: Task[] = [
-  { text: 'study AI', count: 1 },
-  { text: 'study React', count: 2 }
+  { text: 'study AI', count: 1, totalCount: 1 },
+  { text: 'study React', count: 2, totalCount: 2 }
 ]
 
 enum clock_status {
@@ -151,7 +152,8 @@ const stateReducer = (state: State, action: ReducerAction) => {
           action.idx === idx
             ? {
                 ...task,
-                count: task.count + 1
+                count: task.count + 1,
+                totalCount: task.totalCount + 1
               }
             : task
         )
@@ -165,6 +167,7 @@ const stateReducer = (state: State, action: ReducerAction) => {
       newState.tasks[action.idx] = { ...state.tasks[action.idx] }
 
       newState.tasks[action.idx].count -= 1
+      newState.tasks[action.idx].totalCount -= 1
 
       if (newState.tasks[action.idx].count <= 0) {
         // remove task
@@ -182,7 +185,7 @@ const stateReducer = (state: State, action: ReducerAction) => {
     case 'task_add': {
       newState = {
         ...state,
-        tasks: [...state.tasks, { text: action.text, count: 1 }]
+        tasks: [...state.tasks, { text: action.text, count: 1, totalCount: 1 }]
       }
       break
     }
@@ -416,6 +419,21 @@ function App(): JSX.Element {
     return 'bg-(--timer-paused)'
   }
 
+  const hm_formatter = ({ h, m }) => `${h == '00' ? '' : h + 'h'} ${m == '00' ? '' : m + 'm'}`
+
+  const totalDoneDuration = hm_formatter(
+    miliesToHMS(
+      stateData.tasks_done.reduce(
+        (p, t) => p + (t.totalCount - t.count) * settings.pomo_unit_time * 60 * 1000,
+        0
+      )
+    )
+  )
+
+  const tasksDoneDuration = stateData.tasks_done.map((t) => {
+    return hm_formatter(miliesToHMS((t.totalCount - t.count) * settings.pomo_unit_time * 60 * 1000))
+  })
+
   // RENDER
 
   // Overlay mode
@@ -509,6 +527,7 @@ function App(): JSX.Element {
                 <div className="flex ml-auto gap-2 items-center">
                   <p>{miliesToTimeHM(tasksFinishTime[index])}</p>
                   <p>{task.count.toFixed(1)}</p>
+
                   <button
                     onClick={() => btnSetTaskMinutes(index)}
                     className="p-1 hover:bg-gray-200 rounded"
@@ -523,11 +542,12 @@ function App(): JSX.Element {
           />
 
           <div className="flex flex-col gap-2">
-            <Divider text={`DONE ${stateData.pomodoros_done}`} />
+            <Divider text={`DONE ${stateData.pomodoros_done} / ${totalDoneDuration}`} />
             {stateData.tasks_done.map((task, idx) => (
               <div key={idx} className="px-5 flex">
                 <p>{task.text}</p>
                 <div className="ml-auto flex gap-1">
+                  <p>{tasksDoneDuration[idx]}</p>
                   <p>{tasksDoneFinishTime[idx]}</p>
                   <p>{tasksDoneDeltaExpected[idx]}</p>
                 </div>
