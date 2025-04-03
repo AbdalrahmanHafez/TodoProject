@@ -9,6 +9,7 @@ import Input from './components/Input'
 import ReorderableList from './components/ReorderableList'
 import TopBar from './components/TopBar'
 import TimeInputModal from './components/TimeInputModal'
+import { miliesToHMS, miliesToTimeHM } from './utils'
 
 const electron = window.electron
 
@@ -21,8 +22,8 @@ const readState = () => {
 }
 
 const settings = {
-  pomo_unit_time: 30,
-  break_time: 5,
+  pomo_unit_time: 0.5,
+  break_time: 0.25,
   break_long_time: 10,
   break_long_pomodoros: 4
 }
@@ -362,13 +363,7 @@ function App(): JSX.Element {
       } else sum_milisec += breaks * settings.break_time * 60 * 1000
     })
 
-    return finishTimes.map((t) =>
-      new Date(startTime + t).toLocaleTimeString('en-US', {
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: true
-      })
-    )
+    return finishTimes.map((t) => startTime + t)
   })()
 
   const tasksDoneFinishTime = stateData.tasks_done.map((t) =>
@@ -413,15 +408,9 @@ function App(): JSX.Element {
 
   const isClockRunning = stateData.clock.status === clock_status.counting
 
-  const totalRemainingTime = (() => {
-    const totalCount = stateData.tasks.reduce((p, c) => p + c.count, 0)
-    const dateObj = new Date(totalCount * settings.pomo_unit_time * 60 * 1000).toISOString()
-    return {
-      h: dateObj.substr(11, 2),
-      m: dateObj.substr(14, 2),
-      s: dateObj.substr(17, 2)
-    }
-  })()
+  const totalRemainingTime = miliesToHMS(
+    tasksFinishTime.length > 0 ? tasksFinishTime[tasksFinishTime.length - 1] - Date.now() : 0
+  )
 
   const btnSetTaskMinutes = (index: number) => {
     setTimeModalSelectedTaskIndex(index)
@@ -528,7 +517,7 @@ function App(): JSX.Element {
               >
                 <p className="text-lg font-medium">{task.text}</p>
                 <div className="flex ml-auto gap-2 items-center">
-                  <p>{tasksFinishTime[index]}</p>
+                  <p>{miliesToTimeHM(tasksFinishTime[index])}</p>
                   <p>{task.count.toFixed(1)}</p>
                   <button
                     onClick={() => btnSetTaskMinutes(index)}
