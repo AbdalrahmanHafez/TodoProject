@@ -20,10 +20,11 @@ const writeState = (state: State) => {
 const readState = () => {
   return electron.ipcRenderer.invoke('readState', null)
 }
+const hm_formatter = ({ h, m }) => `${h == '00' ? '' : h + 'h'} ${m == '00' ? '' : m + 'm'}`
 
 const settings = {
-  pomo_unit_time: 5,
-  break_time: 1,
+  pomo_unit_time: 10,
+  break_time: 5,
   break_long_time: 10,
   break_long_pomodoros: 4
 }
@@ -350,20 +351,39 @@ function App(): JSX.Element {
     const finishTimes: number[] = []
     let sum_milisec = 0
     let startTime = Date.now()
-
+    let longBreakCounter = 0
     // we're overtime
     if (stateData.tasks[0] && stateData.tasks[0].count < 0) {
       startTime += -1 * stateData.tasks[0].count * settings.pomo_unit_time * 60 * 1000
     }
 
-    stateData.tasks.forEach((t, i) => {
+    stateData.tasks.forEach((t) => {
+      // time of task itself
       sum_milisec += t.count * settings.pomo_unit_time * 60 * 1000
+
+      // time of breaks
+      const breaks = Math.ceil(t.count)
+      for (let i = 0; i < breaks - 1; i++) {
+        longBreakCounter += 1
+        if (longBreakCounter % settings.break_long_pomodoros === 0) {
+          sum_milisec += settings.break_long_time * 60 * 1000
+          longBreakCounter = 0
+        } else sum_milisec += settings.break_time * 60 * 1000
+      }
+
+      // const breaks = Math.ceil(t.count)
+      // const longBreaks = Math.floor(breaks / settings.break_long_pomodoros)
+      // const shortBreaks = breaks - longBreaks
+      // sum_milisec += longBreaks * settings.break_long_time * 60 * 1000
+      // sum_milisec += shortBreaks * settings.break_time * 60 * 1000
+
       finishTimes.push(sum_milisec)
 
-      const breaks = Math.ceil(t.count)
-      if ((i + 1) % settings.break_long_pomodoros === 0) {
+      longBreakCounter += 1
+      if (longBreakCounter % settings.break_long_pomodoros === 0) {
         sum_milisec += settings.break_long_time * 60 * 1000
-      } else sum_milisec += breaks * settings.break_time * 60 * 1000
+        longBreakCounter = 0
+      } else sum_milisec += settings.break_time * 60 * 1000
     })
 
     return finishTimes.map((t) => startTime + t)
@@ -388,13 +408,7 @@ function App(): JSX.Element {
     if (a < 0) a = Math.abs(t.count)
     if (t.count % 1 === 0) a = 1
 
-    const remMilies = a * settings.pomo_unit_time * 60 * 1000
-    // console.log("rem sec", remMilies / 1000);
-
-    // new Date(1800000).toISOString().substr(11, 8);
-
-    const d = miliesToHMS(remMilies)
-    return [d.m, d.s].join(':')
+    return new Date(a * settings.pomo_unit_time * 60 * 1000).toISOString().substr(14, 5)
   })()
 
   if (isLoading) return <p>Loading...</p>
@@ -418,8 +432,6 @@ function App(): JSX.Element {
     if (isClockRunning) return 'bg-(--timer-counting)'
     return 'bg-(--timer-paused)'
   }
-
-  const hm_formatter = ({ h, m }) => `${h == '00' ? '' : h + 'h'} ${m == '00' ? '' : m + 'm'}`
 
   const totalDoneDuration = hm_formatter(
     miliesToHMS(
@@ -502,7 +514,7 @@ function App(): JSX.Element {
       >
         <div className="flex flex-col gap-2">
           <Divider
-            text={`TODO ${stateData.tasks.reduce((p, c) => p + c.count, 0).toFixed(1)} / ${totalRemainingTime.h == '00' ? '' : totalRemainingTime.h + ' h'} ${totalRemainingTime.m} m`}
+            text={`TODO ${stateData.tasks.reduce((p, c) => p + c.count, 0).toFixed(1)} / ${hm_formatter(totalRemainingTime)}`}
           />
 
           <div className="flex gap-2 px-3">
