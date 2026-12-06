@@ -2,7 +2,6 @@ appId: com.electron.app
 productName: todoproject
 directories:
   buildResources: build
-electronDist: node_modules/electron/dist
 files:
   - out/**
   - resources/**
