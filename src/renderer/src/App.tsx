@@ -23,7 +23,7 @@ const readState = () => {
 const hm_formatter = ({ h, m }) => `${h == '00' ? '' : h + 'h'} ${m == '00' ? '' : m + 'm'}`
 
 const settings = {
-  pomo_unit_time: 10,
+  pomo_unit_time: 30,
   break_time: 5,
   break_long_time: 10,
   break_long_pomodoros: 4
@@ -442,6 +442,10 @@ function App(): JSX.Element {
     )
   )
 
+  const tasksDuration = stateData.tasks.map((t) => {
+    return hm_formatter(miliesToHMS(t.count * settings.pomo_unit_time * 60 * 1000))
+  })
+
   const tasksDoneDuration = stateData.tasks_done.map((t) => {
     return hm_formatter(miliesToHMS((t.totalCount - t.count) * settings.pomo_unit_time * 60 * 1000))
   })
@@ -538,6 +542,7 @@ function App(): JSX.Element {
                 <p className="text-lg font-medium">{task.text}</p>
                 <div className="flex ml-auto gap-2 items-center">
                   <p>{miliesToTimeHM(tasksFinishTime[index])}</p>
+                  <p>{tasksDuration[index]}</p>
                   <p>{task.count.toFixed(1)}</p>
 
                   <button
